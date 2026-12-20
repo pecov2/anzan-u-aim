@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SITE = 'https://anzan.u-aim.com'
 NAME = 'U-AIM ANZAN'
-V = '1'  # css/js のキャッシュ番号
+V = '2'  # css/js のキャッシュ番号
 TODAY = '2026-12-20'
 
 # ---- 級の表(js/levels.js と同じ数字) ----
@@ -47,6 +47,7 @@ def header():
     <a href="/#levels">級で練習</a>
     <a href="/#free">自由設定</a>
     <a href="/#records" class="keep">記録</a>
+    <a href="/soroban/" class="keep">そろばん</a>
     <a href="/levels/">級の一覧</a>
     <a href="/blog/" class="keep">記事</a>
     <a href="/#settings">設定</a>
@@ -55,12 +56,12 @@ def header():
 </header>'''
 
 FOOTER = f'''<footer><div class="wrap">
-<nav aria-label="サイト内"><a href="/">練習</a><a href="/levels/">級の一覧</a><a href="/kentei/">検定のちがい</a><a href="/blog/">記事</a><a href="/about/">このサイトについて</a><a href="https://u-aim.com/">U-AIM</a></nav>
+<nav aria-label="サイト内"><a href="/">練習</a><a href="/soroban/">そろばん</a><a href="/levels/">級の一覧</a><a href="/kentei/">検定のちがい</a><a href="/blog/">記事</a><a href="/about/">このサイトについて</a><a href="https://u-aim.com/">U-AIM</a></nav>
 <p>{NAME} は個人が作っている非公式の練習サイトです。検定を行う団体とは関係ありません。級の条件は各団体が公開している数字をもとにしています。</p>
 <p>© 2026 U-AIM</p>
 </div></footer>'''
 
-def page(path, title, desc, body, jsonld=(), og_title=None, body_attr=''):
+def page(path, title, desc, body, jsonld=(), og_title=None, body_attr='', extra_js=''):
     url = SITE + '/' + path
     ld = ''.join(f'<script type="application/ld+json">{json.dumps(x, ensure_ascii=False, separators=(",", ":"))}</script>\n' for x in jsonld)
     doc = f'''<!DOCTYPE html>
@@ -94,7 +95,7 @@ def page(path, title, desc, body, jsonld=(), og_title=None, body_attr=''):
 {body}
 </main>
 {FOOTER}
-<script type="module" src="/js/app.js?v={V}"></script>
+<script type="module" src="/js/app.js?v={V}"></script>{extra_js}
 </body>
 </html>
 '''
@@ -132,6 +133,7 @@ def build_index():
         ('スマホやタブレットでも使えますか?', '使えます。答えは画面のテンキーで入れます。パソコンでは数字キーとEnterで入力できます。'),
         ('教室のテレビやプロジェクターに映して使えますか?', '設定の「教室モード」をオンにすると、入力欄を出さずに数字を最大まで大きく出します。先生がEnterを押すと答えと出た数字が表示されます。'),
         ('どこで間違えたか分かりますか?', '答え合わせのあと、出た数字を全部並べて見せます。あなたの答えと正しい答えの差から「何番目を足し忘れたかもしれない」「何番目を2回足したかもしれない」といった目安も出します。'),
+        ('そろばんも使えますか?', '使えます。<a href="/soroban/">そろばんのページ</a>では、玉をタップして自由に計算したり、数を置く練習や見取り算ができます。フラッシュ暗算の練習中も、画面上の「そろばん」ボタンで小さなそろばんを出し、その数で答えられます。'),
         ('表示の秒数は正確ですか?', '画面の書き換えのたびに時間を測り、設定の秒数に合わせて数字を切り替えます。答え合わせの画面に、実際にかかった秒数も出します。端末が重くて遅れたときはそのことも表示します。'),
     ]
     ld = [
@@ -145,7 +147,7 @@ def build_index():
         ('03', '記録がグラフに残る', '日ごとの練習量と正答率をグラフに。合格した級は一覧で色がつきます。'),
         ('04', '自由に設定', '1〜5桁、2〜30口、0.5〜60秒。引き算ありや0なしも選べます。'),
         ('05', '教室の大画面に', '教室モードは入力欄なしで数字を最大に。答えは先生がEnterで出します。'),
-        ('06', '正確な表示時間', '画面の書き換えに合わせて切り替え、実際にかかった秒数も出します。'),
+        ('06', '画面のそろばん', '玉をタップして使えるそろばんつき。練習中にも出せて、見取り算や数を置く練習もできます。'),
     ]
     posts = BLOG
     body = f'''
@@ -181,6 +183,13 @@ def build_index():
 <section id="settings" class="reveal"><div class="wrap">
   <div class="sec-h"><h2><span class="en">SETTINGS</span>設定</h2></div>
   <div class="card form" id="settings-form"></div>
+</div></section>
+
+<section class="reveal"><div class="wrap">
+  <div class="card" style="padding:24px;display:flex;gap:20px;align-items:center;flex-wrap:wrap;justify-content:space-between">
+    <div><h2 style="font-size:clamp(22px,3vw,28px)"><span class="en">SOROBAN</span>画面のそろばん</h2><p class="lead" style="margin-top:8px">玉をタップして動かせるそろばんです。数を置く練習と見取り算もできます。</p></div>
+    <div class="row" style="margin:0"><a class="btn primary big" href="/soroban/">そろばんを使う</a><a class="btn big" href="/soroban/#mitori">見取り算</a></div>
+  </div>
 </div></section>
 
 <section class="reveal"><div class="wrap">
@@ -459,6 +468,34 @@ def build_blog():
 </article>'''
         page(f"blog/{p['slug']}/", p['title'] + ' | U-AIM ANZAN', p['desc'], body, [bl, art])
 
+def build_soroban():
+    hc, bl = crumbs([('トップ', ''), ('そろばん', 'soroban/')])
+    qas = [
+        ('スマホでも使えますか?', 'はい。玉を指でタップするか、上下になぞって動かします。けた数は5けたから17けたまで変えられます。スマホでは7けたから始まります。'),
+        ('玉はどう動かしますか?', '上の5の玉は、タップするか下(はり)へなぞると入ります。下の1の玉は、タップするか上(はり)へなぞると入ります。入っている玉をタップすると外れます。'),
+        ('定位点(・)とは何ですか?', 'はりの上の白い点です。このそろばんでは右はしのけたを一の位として、そこから3けたごとに点を打っています。'),
+        ('見取り算の記録は残りますか?', '残ります。トップの「記録」のグラフに、見取り算として数えられます。記録はこの端末のブラウザの中だけに保存されます。'),
+    ]
+    body = f'''<div class="wrap prose">{hc}
+<h1 style="font-size:clamp(28px,4.6vw,44px);margin:14px 0 8px">画面で使えるそろばん</h1>
+<p class="lead">玉をタップして動かせる、無料のそろばんです。登録なしで、スマホでもパソコンでも使えます。数を置く練習と見取り算もできます。</p>
+<div class="card sbapp" id="sb-app"><p>読み込み中…</p></div>
+<h2>使い方</h2>
+<ul>
+<li><b>自由に使う</b>: 玉をタップして計算します。「払う」で0に戻ります。「数を置く」に数字を入れると、その数の形をそろばんに出します。</li>
+<li><b>数を置く練習</b>: 出た数と同じ形をそろばんに置きます。合うと次の数に進みます。1けたから4けたまで選べます。</li>
+<li><b>見取り算</b>: 縦に並んだ数を上から順にそろばんで足し(赤い数は引き)、「答え合わせ」を押します。</li>
+</ul>
+<h2>フラッシュ暗算の練習でも使える</h2>
+<p><a href="/#levels">フラッシュ暗算の練習</a>の画面の上にある「そろばん」ボタンを押すと、小さなそろばんが出ます。数字を見ながら玉を動かし、「この数で答える」でそのまま答えられます。頭の中のそろばんに慣れるまでの手助けに使ってください。</p>
+<h2>よくある質問</h2>
+{faq_html(qas)}
+</div>'''
+    app = {"@context": "https://schema.org", "@type": "WebApplication", "name": "画面で使えるそろばん | U-AIM ANZAN", "url": SITE + '/soroban/', "applicationCategory": "EducationalApplication", "operatingSystem": "Web", "inLanguage": "ja", "isAccessibleForFree": True, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "JPY"}}
+    page('soroban/', '画面で使えるそろばん|タップで動く無料のそろばんと見取り算 | U-AIM ANZAN',
+         'ブラウザで使える無料のそろばん。玉をタップやなぞりで動かし、5〜17けたに対応。数を置く練習と見取り算つき。スマホ・パソコン対応、登録なし。',
+         body, [bl, app, faq_ld(qas)], extra_js=f'\n<script type="module" src="/js/soroban-page.js?v={V}"></script>')
+
 def build_about():
     hc, bl = crumbs([('トップ', ''), ('このサイトについて', 'about/')])
     body = f'''<div class="wrap prose">{hc}
@@ -491,6 +528,7 @@ if __name__ == '__main__':
     build_levels()
     build_kentei()
     build_blog()
+    build_soroban()
     build_about()
     build_misc()
     print(len(PAGES), 'pages')

@@ -41,3 +41,4 @@ export function say(text) {
     speechSynthesis.speak(u);
   } catch (e) {}
 }
+export function clack() { tone(2400, 0.018, 0, 'square', 0.05); tone(900, 0.03, 0.004, 'triangle', 0.08); }

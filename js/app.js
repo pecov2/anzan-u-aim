@@ -1,8 +1,9 @@
-import { LEVELS, BY_ID, GROUPS, EXAMS, cond, perNum, fmtSec, next } from './levels.js?v=1';
-import { makeProblem, diagnose, placeName } from './gen.js?v=1';
-import { flash, renderNumber } from './engine.js?v=1';
-import * as snd from './sound.js?v=1';
-import * as store from './store.js?v=1';
+import { LEVELS, BY_ID, GROUPS, EXAMS, cond, perNum, fmtSec, next } from './levels.js?v=2';
+import { makeProblem, diagnose, placeName } from './gen.js?v=2';
+import { flash, renderNumber } from './engine.js?v=2';
+import * as snd from './sound.js?v=2';
+import * as store from './store.js?v=2';
+import { Soroban } from './soroban.js?v=2';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -37,6 +38,7 @@ ov.innerHTML = `
 <div class="p-bar">
   <div class="p-title"><b id="pTitle"></b><span id="pCond"></span></div>
   <div class="p-prog" id="pProg" aria-label="進み具合"></div>
+  <button type="button" class="p-sbbtn" id="pSbBtn" aria-pressed="false" title="画面にそろばんを出す">そろばん</button>
   <button type="button" class="p-x" id="pClose" aria-label="閉じる (Esc)">✕</button>
 </div>
 <div class="p-stage-wrap">
@@ -44,6 +46,10 @@ ov.innerHTML = `
   <div class="p-msg" id="pMsg"></div>
 </div>
 <div class="p-bottom">
+  <div class="sb-panel" id="pSbPanel" hidden>
+    <div id="pSb" style="width:100%"></div>
+    <div class="sb-row"><output id="pSbVal" aria-live="polite">0</output><button type="button" class="btn" id="pSbClear">払う</button><button type="button" class="btn primary" id="pSbAns" hidden>この数で答える</button></div>
+  </div>
   <div class="p-answer" id="pAnswer" hidden>
     <div class="p-q">答えは?</div>
     <output class="p-input" id="pInput" aria-live="polite"><span class="caret"></span></output>
@@ -117,6 +123,21 @@ function close() {
 
 function show(which) {
   for (const k of ['answer', 'feed', 'start', 'teacher']) P[k].hidden = k !== which;
+  updateSb();
+}
+
+let sb = null;
+function updateSb() {
+  const want = !!(S.sbInPlay && sess && !sess.classroom && ['idle', 'flash', 'answer'].includes(sess.phase));
+  $('#pSbBtn', ov).setAttribute('aria-pressed', !!S.sbInPlay);
+  $('#pSbBtn', ov).hidden = !!(sess && sess.classroom);
+  $('#pSbPanel', ov).hidden = !want;
+  ov.classList.toggle('with-sb', want);
+  if (want && !sb) {
+    sb = new Soroban($('#pSb', ov), { rods: 7, compact: true, onChange: v => { $('#pSbVal', ov).textContent = v.toLocaleString('ja-JP'); } });
+  }
+  $('#pSbAns', ov).hidden = !(want && sess.phase === 'answer');
+  if (want) sb.sound = !!S.sound;
 }
 
 function renderProg() {
@@ -143,9 +164,10 @@ function toStart(msg) {
 function newProblem(same) {
   if (!same || !sess.cur) sess.cur = makeProblem(sess.cfg);
   typed = '';
+  if (sb) sb.reset();
   P.msg.textContent = '';
-  show(null);
   sess.phase = 'flash';
+  show(null);
   let tick = 0;
   sess.fp = flash({
     nums: sess.cur.nums, total: sess.cfg.t, stage: P.stage, beads: sess.cfg.beads,
@@ -158,7 +180,7 @@ function newProblem(same) {
     sess.delayed = r.delayed;
     sess.phase = 'answer';
     if (sess.classroom) { P.msg.textContent = '答えは?'; show('teacher'); setTimeout(() => $('#pReveal', ov).focus(), 20); }
-    else { drawInput(); show('answer'); P.answer.focus?.(); }
+    else { drawInput(); show('answer'); }
   });
 }
 
@@ -278,6 +300,9 @@ ov.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.id === 'pClose') return close();
+  if (b.id === 'pSbBtn') { S.sbInPlay = !S.sbInPlay; store.setSettings(S); return updateSb(); }
+  if (b.id === 'pSbClear') { sb && sb.reset(); return; }
+  if (b.id === 'pSbAns') { if (sb && sess && sess.phase === 'answer') submit(sb.value); return; }
   if (b.id === 'pGo') return begin();
   if (b.id === 'pReveal') return reveal();
   if (b.id === 'pNext') return newProblem();
@@ -323,6 +348,8 @@ document.addEventListener('keydown', e => {
 });
 
 /* ================= ページ側の表示 ================= */
+
+function lvName(id) { return BY_ID[id]?.name || (id === 'mitori' ? '見取り算' : '自由設定'); }
 
 function passMap() { return store.getData().pass; }
 
@@ -485,14 +512,14 @@ function renderRecords() {
       <div><b>${Math.round(100 * st.ok / st.total)}%</b><span>正答率</span></div>
     </div>
     <div class="chart-head"><h3>直近30日</h3>
-      <label class="fld inline"><span class="vh">表示する級</span><select id="chartLv"><option value="">すべて</option>${lvOpts.map(id => `<option value="${id}" ${chartLv === id ? 'selected' : ''}>${esc(BY_ID[id]?.name || '自由設定')}</option>`).join('')}</select></label>
+      <label class="fld inline"><span class="vh">表示する級</span><select id="chartLv"><option value="">すべて</option>${lvOpts.map(id => `<option value="${id}" ${chartLv === id ? 'selected' : ''}>${esc(lvName(id))}</option>`).join('')}</select></label>
     </div>
     ${chartSVG(days, box.clientWidth)}
     <p class="legend"><i class="lg-bar"></i>解いた問題数 <i class="lg-line"></i>正答率</p>
     <h3>級・段の記録</h3>
     ${ladder(d, st)}
     <table class="lvtable"><thead><tr><th>級・段</th><th>問題数</th><th>正答率</th><th>検定</th></tr></thead><tbody>
-    ${lvOpts.map(id => { const b = st.byLv[id]; const best = bestExam(d, id); return `<tr><th>${esc(BY_ID[id]?.name || '自由設定')}</th><td>${b.n}</td><td>${Math.round(100 * b.ok / b.n)}%</td><td>${d.pass[id] ? '<span class="badge pass">合格</span>' : best ? `${best.ok}/${best.total}` : '—'}</td></tr>`; }).join('')}
+    ${lvOpts.map(id => { const b = st.byLv[id]; const best = bestExam(d, id); return `<tr><th>${esc(lvName(id))}</th><td>${b.n}</td><td>${Math.round(100 * b.ok / b.n)}%</td><td>${d.pass[id] ? '<span class="badge pass">合格</span>' : best ? `${best.ok}/${best.total}` : '—'}</td></tr>`; }).join('')}
     </tbody></table>
     <div class="row small">
       <button type="button" class="btn" id="recExport">記録を書き出す</button>
